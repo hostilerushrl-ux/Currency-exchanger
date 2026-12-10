@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Currency Converter & Trend Analyzer</title>
+  <style>
+    :root {
+      --primary: #0f62fe;
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #161616;
+      --muted: #525252;
+      --border: #e0e0e0;
+      --green: #198038;
+      --red: #da1e28;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 24px 16px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      background: var(--card);
+      width: 100%;
+      max-width: 720px;
+      padding: 28px;
+      border-radius: 14px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.06);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .caption { margin: 0; font-size: 13px; color: var(--muted); }
+    select, input {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 15px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 2fr 1.2fr 1.2fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 600px) {
+      .controls { grid-template-columns: 1fr; }
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .slider-row {
+      margin-bottom: 20px;
+    }
+    input[type="range"] { padding: 0; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    @media (max-width: 600px) {
+      .metrics { grid-template-columns: 1fr; }
+    }
+    .metric-card {
+      background: #f8fafe;
+      border: 1px solid #e3ecff;
+      padding: 14px;
+      border-radius: 10px;
+    }
+    .metric-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .metric-value { font-size: 20px; font-weight: 700; color: var(--primary); }
+    .metric-sub { font-size: 12px; margin-top: 4px; font-weight: 600; }
+    .up { color: var(--green); }
+    .down { color: var(--red); }
+    .meta-bar {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+    .chart-section h3 { font-size: 16px; margin: 0 0 10px; }
+    canvas {
+      width: 100%;
+      height: 240px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      display: block;
+    }
+    .error-box {
+      background: #fff1f1;
+      color: var(--red);
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      display: none;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1 id="uiTitle">Currency Converter & Trend Analyzer</h1>
+        <p class="caption" id="uiCaption">Daily reference exchange rates powered by Frankfurter API</p>
+      </div>
+      <div style="min-width: 140px;">
+        <select id="langSelect" aria-label="Language">
+          <option value="en">English</option>
+          <option value="vi">Tiếng Việt</option>
+          <option value="ja">日本語</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div>
+        <label for="amountInput" id="lblAmount">Amount</label>
+        <input type="number" id="amountInput" value="100" min="0" step="any" />
+      </div>
+      <div>
+        <label for="baseSelect" id="lblFrom">From</label>
+        <select id="baseSelect"></select>
+      </div>
+      <div>
+        <label for="quoteSelect" id="lblTo">To</label>
+        <select id="quoteSelect"></select>
+      </div>
+    </div>
+
+    <div class="slider-row">
+      <label for="daysRange"><span id="lblWindow">Analysis window</span>: <strong id="daysVal">14</strong> <span id="lblSessions">sessions</span></label>
+      <input type="range" id="daysRange" min="7" max="60" value="14" />
+    </div>
+
+    <div class="error-box" id="errorBox"></div>
+
+    <div class="metrics" id="metricsArea">
+      <div class="metric-card">
+        <div class="metric-label" id="mLabelResult">Converted Amount</div>
+        <div class="metric-value" id="mValResult">--</div>
+        <div class="metric-sub" id="mSubDelta">--</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label" id="mLabelRate">Current Rate</div>
+        <div class="metric-value" id="mValRate">--</div>
+        <div class="metric-sub" style="color: var(--muted);" id="mSubPair">--</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label" id="mLabelForecast">Next Session Est.</div>
+        <div class="metric-value" id="mValForecast">--</div>
+        <div class="metric-sub" id="mSubTrend">--</div>
+      </div>
+    </div>
+
+    <div class="meta-bar" id="metaBar">Loading exchange rate data...</div>
+
+    <div class="chart-section">
+      <h3 id="chartHeading">Exchange Rate Trend</h3>
+      <canvas id="rateCanvas" width="660" height="240"></canvas>
+    </div>
+  </div>
+
+  <script>
+    const CURRENCIES = {
+      USD: "US Dollar",
+      EUR: "Euro",
+      JPY: "Japanese Yen",
+      VND: "Vietnamese Dong",
+      GBP: "British Pound",
+      KRW: "South Korean Won",
+      SGD: "Singapore Dollar",
+      AUD: "Australian Dollar",
+      CAD: "Canadian Dollar",
+      CNY: "Chinese Yuan"
+    };
+
+    const I18N = {
+      en: {
+        title: "Currency Converter & Trend Analyzer",
+        caption: "Daily reference exchange rates powered by Frankfurter API",
+        amount: "Amount",
+        from: "From",
+        to: "To",
+        window: "Analysis window",
+        sessions: "sessions",
+        sameCurrency: "Please select two different currencies.",
+        loading: "Fetching exchange rate data...",
+        noData: "No data found for this currency pair.",
+        result: "Converted Amount",
+        deltaSuffix: "vs previous session",
+        currentRate: "Current Rate",
+        forecast: "Next Session Est.",
+        up: "Slight Uptrend",
+        down: "Slight Downtrend",
+        lastUpdated: "Last updated",
+        volatility: "Volatility (Std)",
+        chartTitle: "Exchange Rate Trend",
+        error: "Failed to connect to exchange rate server."
+      },
+      vi: {
+        title: "Quy đổi Tiền tệ & Phân tích Xu hướng",
+        caption: "Dữ liệu tỷ giá tham chiếu cập nhật hàng ngày từ Frankfurter API",
+        amount: "Số tiền cần đổi",
+        from: "Từ",
+        to: "Sang",
+        window: "Khung thời gian phân tích",
+        sessions: "phiên",
+        sameCurrency: "Vui lòng chọn hai loại tiền tệ khác nhau.",
+        loading: "Đang tải dữ liệu tỷ giá...",
+        noData: "Không tìm thấy dữ liệu cho cặp tiền tệ này.",
+        result: "Kết quả quy đổi",
+        deltaSuffix: "so với phiên trước",
+        currentRate: "Tỷ giá hiện tại",
+        forecast: "Dự báo phiên tới",
+        up: "Tăng nhẹ",
+        down: "Giảm nhẹ",
+        lastUpdated: "Cập nhật gần nhất",
+        volatility: "Độ biến động (Std)",
+        chartTitle: "Biến động tỷ giá",
+        error: "Lỗi kết nối máy chủ dữ liệu tỷ giá."
+      },
+      ja: {
+        title: "通貨換算＆トレンド分析ツール",
+        caption: "Frankfurter APIによる日次為替レートデータ",
+        amount: "金額",
+        from: "換算元",
+        to: "換算先",
+        window: "分析期間",
+        sessions: "営業日",
+        sameCurrency: "異なる2つの通貨を選択してください。",
+        loading: "為替データを取得中...",
+        noData: "この通貨ペアのデータが見つかりませんでした。",
+        result: "換算結果",
+        deltaSuffix: "前営業日比",
+        currentRate: "現在レート",
+        forecast: "次営業日予測",
+        up: "やや上昇傾向",
+        down: "やや下落傾向",
+        lastUpdated: "最終更新日",
+        volatility: "ボラティリティ (標準偏差)",
+        chartTitle: "為替レート推移",
+        error: "データサーバーへの接続に失敗しました。"
+      }
+    };
+
+    const cache = {};
+    let currentSeries = [];
+
+    const langSelect = document.getElementById("langSelect");
+    const amountInput = document.getElementById("amountInput");
+    const baseSelect = document.getElementById("baseSelect");
+    const quoteSelect = document.getElementById("quoteSelect");
+    const daysRange = document.getElementById("daysRange");
+    const daysVal = document.getElementById("daysVal");
+    const errorBox = document.getElementById("errorBox");
+
+    function initSelects() {
+      Object.entries(CURRENCIES).forEach(([code, name]) => {
+        baseSelect.add(new Option(`${code} - ${name}`, code));
+        quoteSelect.add(new Option(`${code} - ${name}`, code));
+      });
+      baseSelect.value = "USD";
+      quoteSelect.value = "VND";
+    }
+
+    function formatNumber(num, decimals = 2) {
+      return num.toLocaleString("en-US", {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function analyzeSeries(series) {
+      const n = series.length;
+      const rates = series.map(d => d.rate);
+      const latestRate = rates[n - 1];
+      const prevRate = rates[n - 2];
+      const pctChange = ((latestRate - prevRate) / prevRate) * 100;
+
+      // Độ lệch chuẩn (Std)
+      const mean = rates.reduce((a, b) => a + b, 0) / n;
+      const variance = rates.reduce((acc, val) => acc + Math.pow(val - mean, 2), 0) / n;
+      const std = Math.sqrt(variance);
+
+      // Hồi quy tuyến tính (tương đương numpy.polyfit bậc 1)
+      let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+      for (let i = 0; i < n; i++) {
+        sumX += i;
+        sumY += rates[i];
+        sumXY += i * rates[i];
+        sumXX += i * i;
+      }
+      const slope = (n * sumXY - sumX * sumY) / (n * sumXX - sumX * sumX || 1);
+      const intercept = (sumY - slope * sumX) / n;
+      const nextPred = slope * n + intercept;
+
+      return {
+latestRate,
+latestDate: series[n - 1].date,
+pctChange,
+std,
+isUp: slope >= 0,
+nextPred
+};
+}
+function drawChart(series) {
+const canvas = document.getElementById("rateCanvas");
+const ctx = canvas.getContext("2d");
+const w = canvas.width;
+const h = canvas.height;
+ctx.clearRect(0, 0, w, h);
+if (series.length < 2) return;
+const rates = series.map(d => d.rate);
+const minVal = Math.min(...rates);
+const maxVal = Math.max(...rates);
+const range = (maxVal - minVal) || 0.0001;
+const decimals = maxVal >= 100 ? 1 : 4;
+const padL = 68, padR = 20, padT = 20, padB = 32;
+const cw = w - padL - padR;
+const ch = h - padT - padB;
+// Lưới ngang & trục Y
+ctx.strokeStyle = "#ececec";
+ctx.fillStyle = "#666";
+ctx.font = "11px sans-serif";
+ctx.textAlign = "right";
+for (let i = 0; i <= 4; i++) {
+const y = padT + (ch * i) / 4;
+const val = maxVal - (range * i) / 4;
+ctx.beginPath();
+ctx.moveTo(padL, y);
+ctx.lineTo(w - padR, y);
+ctx.stroke();
+ctx.fillText(formatNumber(val, decimals), padL - 8, y + 4);
+}
+const pts = series.map((item, idx) => ({
+x: padL + (cw * idx) / (series.length - 1),
+y: padT + ch - ((item.rate - minVal) / range) * ch,
+label: item.date.slice(5)
+}));
+// Vùng tô màu dưới đường biểu đồ
+ctx.fillStyle = "rgba(15, 98, 254, 0.08)";
+ctx.beginPath();
+ctx.moveTo(pts[0].x, padT + ch);
+pts.forEach(p => ctx.lineTo(p.x, p.y));
+ctx.lineTo(pts[pts.length - 1].x, padT + ch);
+ctx.closePath();
+ctx.fill();
+// Đường biểu đồ chính
+ctx.strokeStyle = "#0f62fe";
+ctx.lineWidth = 2.2;
+ctx.beginPath();
+pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+ctx.stroke();
+// Nhãn ngày trục X
+ctx.fillStyle = "#555";
+ctx.textAlign = "center";
+const step = Math.ceil(pts.length / 7);
+pts.forEach((p, i) => {
+if (pts.length <= 15) {
+ctx.fillStyle = "#0f62fe";
+ctx.beginPath();
+ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+ctx.fill();
+}
+if (i % step === 0 || i === pts.length - 1) {
+ctx.fillStyle = "#555";
+ctx.fillText(p.label, p.x, h - 10);
+}
+});
+}
+function renderUI() {
+const t = I18N[langSelect.value];
+const base = baseSelect.value;
+const quote = quoteSelect.value;
+const days = parseInt(daysRange.value, 10);
+document.getElementById("uiTitle").textContent = t.title;
+document.getElementById("uiCaption").textContent = t.caption;
+document.getElementById("lblAmount").textContent = t.amount;
+document.getElementById("lblFrom").textContent = t.from;
+document.getElementById("lblTo").textContent = t.to;
+document.getElementById("lblWindow").textContent = t.window;
+document.getElementById("lblSessions").textContent = t.sessions;
+document.getElementById("chartHeading").textContent = ${t.chartTitle} ${base}/${quote} (${days} ${t.sessions});
+if (currentSeries.length < 2) return;
+const stats = analyzeSeries(currentSeries);
+const amount = parseFloat(amountInput.value) || 0;
+const converted = amount * stats.latestRate;
+const rateDecimals = stats.latestRate >= 100 ? 2 : 4;
+document.getElementById("mLabelResult").textContent = ${t.result} (${quote});
+document.getElementById("mValResult").textContent = formatNumber(converted, 2);
+const deltaEl = document.getElementById("mSubDelta");
+const sign = stats.pctChange >= 0 ? "+" : "";
+deltaEl.textContent = ${sign}${stats.pctChange.toFixed(2)}% ${t.deltaSuffix};
+deltaEl.className = metric-sub ${stats.pctChange >= 0 ? "up" : "down"};
+document.getElementById("mLabelRate").textContent = t.currentRate;
+document.getElementById("mValRate").textContent = formatNumber(stats.latestRate, rateDecimals);
+document.getElementById("mSubPair").textContent = 1 ${base} = ${formatNumber(stats.latestRate, rateDecimals)} ${quote};
+document.getElementById("mLabelForecast").textContent = t.forecast;
+document.getElementById("mValForecast").textContent = formatNumber(stats.nextPred, rateDecimals);
+const trendEl = document.getElementById("mSubTrend");
+trendEl.textContent = stats.isUp ? t.up : t.down;
+trendEl.className = metric-sub ${stats.isUp ? "up" : "down"};
+document.getElementById("metaBar").textContent =
+${t.lastUpdated}: ${stats.latestDate} | ${t.volatility}: ${stats.std.toFixed(5)};
+drawChart(currentSeries);
+}
+async function fetchRates() {
+const t = I18N[langSelect.value];
+const base = baseSelect.value;
+const quote = quoteSelect.value;
+const days = parseInt(daysRange.value, 10);
+errorBox.style.display = "none";
+if (base === quote) {
+errorBox.textContent = t.sameCurrency;
+errorBox.style.display = "block";
+return;
+}
+document.getElementById("metaBar").textContent = t.loading;
+const cacheKey = ${base}_${quote}_${days};
+try {
+if (!cache[cacheKey]) {
+const end = new Date();
+const start = new Date();
+start.setDate(end.getDate() - (Math.ceil(days * 1.5) + 5));
+const url = [
+"https://",
+"api.",
+"frankfurter.dev",
+"/v2/rates?from=",
+start.toISOString().split("T")[0],
+"&to=",
+end.toISOString().split("T")[0],
+"&base=",
+base,
+"&quotes=",
+quote
+].join("");
+const res = await fetch(url);
+if (!res.ok) throw new Error(HTTP ${res.status});
+const data = await res.json();
+if (!Array.isArray(data) || data.length < 2) {
+throw new Error(t.noData);
+}
+data.sort((a, b) => a.date.localeCompare(b.date));
+cache[cacheKey] = data.slice(-days);
+}
+currentSeries = cache[cacheKey];
+renderUI();
+} catch (err) {
+errorBox.textContent = ${t.error} (${err.message});
+errorBox.style.display = "block";
+document.getElementById("metaBar").textContent = "";
+}
+}
+initSelects();
+langSelect.addEventListener("change", renderUI);
+amountInput.addEventListener("input", renderUI);
+baseSelect.addEventListener("change", fetchRates);
+quoteSelect.addEventListener("change", fetchRates);
+daysRange.addEventListener("input", () => {
+daysVal.textContent = daysRange.value;
+});
+daysRange.addEventListener("change", fetchRates);
+fetchRates();
