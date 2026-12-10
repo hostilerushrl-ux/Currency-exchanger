@@ -3,7 +3,7 @@
 A lightweight, interactive web application built entirely in **Python** with **Streamlit** to convert major currencies (USD, EUR, JPY, VND, etc.) and analyze short-term exchange rate trends.
 
  **Supported App UI Languages:** English | Tiếng Việt | 日本語  
- **Web:(https://currnex.netlify.app)**`
+ **Web:(https://currnex.netlify.app)**
 
 ![App Screenshot](assets/demo.png)
 
